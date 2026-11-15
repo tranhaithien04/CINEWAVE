@@ -62,6 +62,7 @@ export async function ensureNowShowingHaveUpcomingShowtimes() {
 }
 
 export async function refreshWeeklyShowtimesForNowShowing() {
+  // Chỉ bù ngày còn thiếu (ensureShowtimesForNextWeek đã chặn vượt 5 suất/ngày)
   const movies = (await listMovies()).filter((movie) => movie.nowShowing);
   let showtimesCreated = 0;
   for (const movie of movies) {

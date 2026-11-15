@@ -12,19 +12,35 @@ import { useCatalog } from "@/hooks/use-catalog";
 export function MoviesPage() {
   const { movies, loading } = useCatalog();
   const [rating, setRating] = useState<AgeRating | "ALL">("ALL");
+  const [genre, setGenre] = useState<string | "ALL">("ALL");
   const [query, setQuery] = useState("");
+
+  const genres = useMemo(() => {
+    const counts = new Map<string, number>();
+    for (const movie of movies) {
+      for (const item of movie.genres) {
+        const name = item.trim();
+        if (!name) continue;
+        counts.set(name, (counts.get(name) ?? 0) + 1);
+      }
+    }
+    return [...counts.entries()]
+      .sort((a, b) => b[1] - a[1] || a[0].localeCompare(b[0], "vi"))
+      .map(([name]) => name);
+  }, [movies]);
 
   const filtered = useMemo(() => {
     const needle = query.trim().toLowerCase();
     return movies.filter((movie) => {
       const matchRating = rating === "ALL" || movie.rating === rating;
+      const matchGenre = genre === "ALL" || movie.genres.some((item) => item === genre);
       const matchQuery =
         !needle ||
         movie.title.toLowerCase().includes(needle) ||
-        movie.genres.some((genre) => genre.toLowerCase().includes(needle));
-      return matchRating && matchQuery;
+        movie.genres.some((item) => item.toLowerCase().includes(needle));
+      return matchRating && matchGenre && matchQuery;
     });
-  }, [movies, query, rating]);
+  }, [movies, query, rating, genre]);
 
   return (
     <main className="mx-auto flex max-w-6xl flex-col gap-6 px-4 py-8 md:py-12">
@@ -48,7 +64,13 @@ export function MoviesPage() {
           />
         </div>
       </div>
-      <MovieFilters value={rating} onChange={setRating} />
+      <MovieFilters
+        value={rating}
+        onChange={setRating}
+        genres={genres}
+        genre={genre}
+        onGenreChange={setGenre}
+      />
       <MovieGrid movies={filtered} loading={loading} error={null} />
     </main>
   );

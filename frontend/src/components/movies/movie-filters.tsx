@@ -1,5 +1,7 @@
 "use client";
 
+import type { ReactNode } from "react";
+
 import type { AgeRating } from "@/@types/movie";
 import { AGE_RATINGS } from "@/@types/movie";
 import { cn } from "@/utils/cn";
@@ -9,7 +11,7 @@ const ratingConfig: Record<
   { label: string; activeClass: string; inactiveClass: string }
 > = {
   ALL: {
-    label: "Tất cả phim",
+    label: "Tất cả độ tuổi",
     activeClass: "bg-cyan-500 text-black border-cyan-400 font-bold shadow-lg shadow-cyan-500/30",
     inactiveClass: "bg-white/5 text-gray-300 border-white/10 hover:border-cyan-500/40 hover:text-white",
   },
@@ -40,35 +42,103 @@ const ratingConfig: Record<
   },
 };
 
+function ChipRow({ children }: { children: ReactNode }) {
+  return (
+    <div className="-mx-1 flex gap-2.5 overflow-x-auto px-1 pb-1 [-ms-overflow-style:none] [scrollbar-width:none] sm:flex-wrap sm:overflow-visible [&::-webkit-scrollbar]:hidden">
+      {children}
+    </div>
+  );
+}
+
+function Chip({
+  active,
+  label,
+  onClick,
+  activeClass,
+  inactiveClass,
+}: {
+  active: boolean;
+  label: string;
+  onClick: () => void;
+  activeClass: string;
+  inactiveClass: string;
+}) {
+  return (
+    <button
+      type="button"
+      onClick={onClick}
+      className={cn(
+        "relative inline-flex shrink-0 items-center justify-center rounded-xl border px-3.5 py-1.5 text-xs transition-[transform,background-color,border-color,color] duration-200 active:scale-95",
+        active ? activeClass : inactiveClass,
+      )}
+    >
+      {label}
+    </button>
+  );
+}
+
 export function MovieFilters({
   value,
   onChange,
+  genres = [],
+  genre,
+  onGenreChange,
 }: {
   value: AgeRating | "ALL";
   onChange: (value: AgeRating | "ALL") => void;
+  genres?: string[];
+  genre?: string | "ALL";
+  onGenreChange?: (value: string | "ALL") => void;
 }) {
-  const options = ["ALL", ...AGE_RATINGS] as const;
+  const ratingOptions = ["ALL", ...AGE_RATINGS] as const;
+  const showGenres = Boolean(onGenreChange) && genres.length > 0;
+  const selectedGenre = genre ?? "ALL";
 
   return (
-    <div className="-mx-1 flex gap-2.5 overflow-x-auto px-1 pb-1 [-ms-overflow-style:none] [scrollbar-width:none] sm:flex-wrap sm:overflow-visible [&::-webkit-scrollbar]:hidden">
-      {options.map((option) => {
-        const conf = ratingConfig[option];
-        const isActive = value === option;
+    <div className="flex flex-col gap-3">
+      <div className="space-y-1.5">
+        <p className="text-[11px] font-semibold uppercase tracking-[0.18em] text-gray-500">Độ tuổi</p>
+        <ChipRow>
+          {ratingOptions.map((option) => {
+            const conf = ratingConfig[option];
+            return (
+              <Chip
+                key={option}
+                active={value === option}
+                label={conf.label}
+                onClick={() => onChange(option)}
+                activeClass={conf.activeClass}
+                inactiveClass={conf.inactiveClass}
+              />
+            );
+          })}
+        </ChipRow>
+      </div>
 
-        return (
-          <button
-            key={option}
-            type="button"
-            onClick={() => onChange(option)}
-            className={cn(
-              "relative inline-flex shrink-0 items-center justify-center rounded-xl border px-3.5 py-1.5 text-xs transition-[transform,background-color,border-color,color] duration-200 active:scale-95",
-              isActive ? conf.activeClass : conf.inactiveClass,
-            )}
-          >
-            {conf.label}
-          </button>
-        );
-      })}
+      {showGenres ? (
+        <div className="space-y-1.5">
+          <p className="text-[11px] font-semibold uppercase tracking-[0.18em] text-gray-500">Thể loại</p>
+          <ChipRow>
+            <Chip
+              active={selectedGenre === "ALL"}
+              label="Tất cả thể loại"
+              onClick={() => onGenreChange?.("ALL")}
+              activeClass="bg-teal-400 text-black border-teal-300 font-bold shadow-lg shadow-teal-500/25"
+              inactiveClass="bg-white/5 text-gray-300 border-white/10 hover:border-teal-400/40 hover:text-white"
+            />
+            {genres.map((item) => (
+              <Chip
+                key={item}
+                active={selectedGenre === item}
+                label={item}
+                onClick={() => onGenreChange?.(item)}
+                activeClass="bg-teal-400 text-black border-teal-300 font-bold shadow-lg shadow-teal-500/25"
+                inactiveClass="bg-teal-500/10 text-teal-200 border-teal-500/25 hover:bg-teal-500/20"
+              />
+            ))}
+          </ChipRow>
+        </div>
+      ) : null}
     </div>
   );
 }

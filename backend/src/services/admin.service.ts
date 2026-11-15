@@ -2,6 +2,7 @@ import { randomUUID } from "node:crypto";
 
 import { getBookingByCode, getBookingById, listBookings, saveBooking } from "../helpers/booking-store.js";
 import {
+  ensureSampleShowtimes,
   getMovieById,
   getMovieBySlug,
   getShowtimeById,
@@ -74,12 +75,16 @@ export async function updateMovie(id: string, body: unknown) {
   if (clash && clash.id !== id) {
     throw new DomainError("VALIDATION_ERROR", "Slug phim đã tồn tại");
   }
-  return saveMovie({
+  const saved = await saveMovie({
     ...current,
     ...input,
     id,
     slug,
   });
+  if (saved.nowShowing && !current.nowShowing) {
+    await ensureSampleShowtimes(saved.slug);
+  }
+  return saved;
 }
 
 export async function deleteMovie(id: string) {

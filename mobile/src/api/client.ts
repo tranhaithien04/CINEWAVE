@@ -9,6 +9,7 @@ const STALE_API_HOSTS = new Set([
   'localhost',
   '127.0.0.1',
   '10.10.122.176',
+  '10.10.126.141',
   '192.168.2.8',
 ]);
 
@@ -73,10 +74,10 @@ export class ApiError extends Error {
   }
 }
 
-type ApiOptions = Omit<RequestInit, 'body'> & { body?: unknown };
+type ApiOptions = Omit<RequestInit, 'body'> & { body?: unknown; timeoutMs?: number };
 
 export async function api<T>(path: string, options: ApiOptions = {}, retried = false): Promise<T> {
-  const { body, headers, ...rest } = options;
+  const { body, headers, timeoutMs: timeoutOverride, ...rest } = options;
   const token = await AsyncStorage.getItem(STORAGE_KEYS.ACCESS_TOKEN);
 
   const reqHeaders: Record<string, string> = {
@@ -88,7 +89,7 @@ export async function api<T>(path: string, options: ApiOptions = {}, retried = f
     reqHeaders['Authorization'] = `Bearer ${token}`;
   }
 
-  const timeoutMs = 12_000;
+  const timeoutMs = timeoutOverride ?? 12_000;
   const controller = new AbortController();
   const timer = setTimeout(() => controller.abort(), timeoutMs);
 

@@ -165,7 +165,10 @@ export function enrichAdminMovie(id: string) {
   return api<{ movie: Movie }>(`/admin/movies/${id}/enrich`, { method: "POST" });
 }
 
+export type SyncCatalogSource = "now_playing" | "upcoming" | "popular" | "top_rated" | "diverse";
+
 export type SyncNowPlayingResult = {
+  source?: SyncCatalogSource;
   region: string;
   scanned: number;
   imported: Movie[];
@@ -177,6 +180,25 @@ export type SyncNowPlayingResult = {
 
 export function syncAdminNowPlaying(body?: { rating?: Movie["rating"]; limit?: number; region?: string }) {
   return api<SyncNowPlayingResult>("/admin/movies/sync-now-playing", { method: "POST", body: body ?? {} });
+}
+
+export function syncAdminCatalog(body: {
+  source: SyncCatalogSource;
+  rating?: Movie["rating"];
+  limit?: number;
+  region?: string;
+  page?: number;
+  nowShowing?: boolean;
+  ensureShowtimes?: boolean;
+}) {
+  return api<SyncNowPlayingResult>("/admin/movies/sync-catalog", { method: "POST", body });
+}
+
+export function activateAdminScreening(body?: { movieId?: string; slugs?: string[] }) {
+  return api<{ activated: number; showtimesFilled: number; total: number; movie?: Movie }>(
+    "/admin/movies/activate-screening",
+    { method: "POST", body: body ?? {} },
+  );
 }
 
 export function updateAdminMovie(id: string, body: Partial<MovieInput>) {

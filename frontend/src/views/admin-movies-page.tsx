@@ -5,15 +5,25 @@ import { toast } from "sonner";
 
 import { AGE_RATINGS, type AgeRating, type Movie } from "@/@types/movie";
 import {
+  activateAdminScreening,
   createAdminMovie,
   deleteAdminMovie,
   enrichAdminMovie,
   importAdminMovie,
   searchAdminCatalog,
-  syncAdminNowPlaying,
+  syncAdminCatalog,
   updateAdminMovie,
   type OmdbSearchHit,
+  type SyncCatalogSource,
 } from "@/api/admin";
+
+const SYNC_SOURCE_OPTIONS: Array<{ value: SyncCatalogSource; label: string; hint: string }> = [
+  { value: "diverse", label: "Đa dạng (khuyến nghị)", hint: "Đang chiếu + sắp chiếu + phổ biến + đánh giá cao" },
+  { value: "now_playing", label: "Đang chiếu", hint: "TMDB now playing" },
+  { value: "upcoming", label: "Sắp chiếu", hint: "TMDB upcoming (chưa mở suất)" },
+  { value: "popular", label: "Phổ biến", hint: "Mix đang/đã chiếu" },
+  { value: "top_rated", label: "Đánh giá cao", hint: "Phim đã chiếu / kinh điển" },
+];
 import { ApiError } from "@/api/client";
 import { AgeBadge } from "@/components/movies/age-badge";
 import { Badge } from "@/components/ui/badge";
@@ -158,27 +168,56 @@ export function AdminMoviesPage() {
     }
   }
 
-  async function syncNowPlaying() {
+  async function syncCatalog() {
     setSyncing(true);
     try {
-      const result = await syncAdminNowPlaying({
+      const result = await syncAdminCatalog({
+        source: syncSource,
         rating: importRating,
-        limit: 12,
+        limit: syncLimit,
         region: "VN",
+        ensureShowtimes: true,
       });
       await refresh();
+      const sourceLabel = SYNC_SOURCE_OPTIONS.find((item) => item.value === (result.source ?? syncSource))?.label ?? syncSource;
       const failNote = result.failed.length ? ` · ${result.failed.length} lỗi` : "";
       const slotNote = result.showtimesFilled ? ` · +${result.showtimesFilled} phim có suất mẫu` : "";
       toast.success(
-        `Đồng bộ ${result.region}: +${result.imported.length} phim mới, bỏ qua ${result.skipped}${failNote}${slotNote}`,
+        `${sourceLabel}: +${result.imported.length} phim mới, bỏ qua ${result.skipped}${failNote}${slotNote}`,
       );
       if (result.failed[0]) {
         toast.error(`${result.failed[0].title}: ${result.failed[0].reason}`);
       }
     } catch (err) {
-      toast.error(err instanceof ApiError ? err.message : "Không đồng bộ được phim đang chiếu");
+      toast.error(err instanceof ApiError ? err.message : "Không đồng bộ được catalog phim");
     } finally {
       setSyncing(false);
+    }
+  }
+
+  async function activateMovie(movie: Movie) {
+    setActivatingId(movie.id);
+    try {
+      await activateAdminScreening({ movieId: movie.id });
+      toast.success(`Đã mở chiếu “${movie.title}” và tạo suất mẫu (nếu thiếu)`);
+      await refresh();
+    } catch (err) {
+      toast.error(err instanceof ApiError ? err.message : "Không mở chiếu được");
+    } finally {
+      setActivatingId(null);
+    }
+  }
+
+  async function activateAllComingSoon() {
+    setActivatingAll(true);
+    try {
+      const result = await activateAdminScreening({});
+      toast.success(`Đã mở chiếu ${result.activated} phim · tạo suất cho ${result.showtimesFilled} phim`);
+      await refresh();
+    } catch (err) {
+      toast.error(err instanceof ApiError ? err.message : "Không mở chiếu hàng loạt được");
+    } finally {
+      setActivatingAll(false);
     }
   }
 
@@ -191,6 +230,10 @@ export function AdminMoviesPage() {
   const [importingId, setImportingId] = useState<string | null>(null);
   const [enrichingId, setEnrichingId] = useState<string | null>(null);
   const [syncing, setSyncing] = useState(false);
+  const [syncSource, setSyncSource] = useState<SyncCatalogSource>("diverse");
+  const [syncLimit, setSyncLimit] = useState(12);
+  const [activatingId, setActivatingId] = useState<string | null>(null);
+  const [activatingAll, setActivatingAll] = useState(false);
 
   const filteredMovies = movies.filter(
     (m) =>
@@ -221,9 +264,9 @@ export function AdminMoviesPage() {
 
       <Card className="rounded-2xl border-white/10 bg-white/[0.02] backdrop-blur-xl">
         <CardHeader className="border-b border-white/5 pb-4">
-          <CardTitle className="text-base font-semibold text-white">Tìm &amp; import từ IMDb (OMDb)</CardTitle>
+          <CardTitle className="text-base font-semibold text-white">Tìm &amp; đồng bộ catalog (IMDb/TMDB)</CardTitle>
           <p className="text-xs text-muted-foreground">
-            Tìm từng phim trên IMDb, hoặc đồng bộ danh sách đang chiếu (TMDB now playing, gắn imdbId). Nhãn tuổi P/T13/T16/T18 do bạn chọn trước khi import/đồng bộ.
+            Tìm từng phim IMDb, hoặc kéo catalog TMDB: đang chiếu / sắp chiếu / phổ biến / đánh giá cao. Có thể mở chiếu sau để tạo suất mẫu cho đồ án.
           </p>
         </CardHeader>
         <CardContent className="space-y-4 pt-4">
@@ -262,20 +305,66 @@ export function AdminMoviesPage() {
                 onChange={(event) => setImportNowShowing(event.target.checked)}
                 className="h-4 w-4 rounded border-white/20 bg-zinc-900 text-cyan-500"
               />
-              Đang chiếu
+              Import → Đang chiếu
             </label>
             <Button disabled={imdbSearching} onClick={() => void searchImdb()} className="rounded-xl">
               {imdbSearching ? "Đang tìm…" : "Tìm IMDb"}
             </Button>
-            <Button
-              type="button"
-              variant="outline"
-              disabled={syncing}
-              onClick={() => void syncNowPlaying()}
-              className="rounded-xl border-cyan-500/40"
-            >
-              {syncing ? "Đang đồng bộ…" : "Đồng bộ phim đang chiếu"}
-            </Button>
+          </div>
+
+          <div className="rounded-xl border border-cyan-500/20 bg-cyan-500/5 p-3">
+            <div className="flex flex-col gap-3 lg:flex-row lg:items-end">
+              <div className="min-w-[14rem] flex-1">
+                <Label className="text-xs font-semibold uppercase tracking-wider text-muted-foreground">Nguồn đồng bộ TMDB</Label>
+                <select
+                  aria-label="Nguồn đồng bộ TMDB"
+                  className="mt-1.5 flex h-10 w-full rounded-xl border border-white/10 bg-zinc-900 px-3 text-sm text-white"
+                  value={syncSource}
+                  onChange={(event) => setSyncSource(event.target.value as SyncCatalogSource)}
+                >
+                  {SYNC_SOURCE_OPTIONS.map((option) => (
+                    <option key={option.value} value={option.value}>
+                      {option.label}
+                    </option>
+                  ))}
+                </select>
+                <p className="mt-1 text-[11px] text-muted-foreground">
+                  {SYNC_SOURCE_OPTIONS.find((item) => item.value === syncSource)?.hint}
+                </p>
+              </div>
+              <div>
+                <Label className="text-xs font-semibold uppercase tracking-wider text-muted-foreground">Số lượng</Label>
+                <select
+                  aria-label="Số lượng đồng bộ"
+                  className="mt-1.5 flex h-10 rounded-xl border border-white/10 bg-zinc-900 px-3 text-sm text-white"
+                  value={syncLimit}
+                  onChange={(event) => setSyncLimit(Number(event.target.value))}
+                >
+                  {[8, 12, 16, 20, 24].map((n) => (
+                    <option key={n} value={n}>
+                      {n} phim
+                    </option>
+                  ))}
+                </select>
+              </div>
+              <Button
+                type="button"
+                disabled={syncing}
+                onClick={() => void syncCatalog()}
+                className="rounded-xl bg-gradient-to-r from-cyan-500 to-blue-600"
+              >
+                {syncing ? "Đang đồng bộ…" : "Đồng bộ catalog"}
+              </Button>
+              <Button
+                type="button"
+                variant="outline"
+                disabled={activatingAll}
+                onClick={() => void activateAllComingSoon()}
+                className="rounded-xl border-amber-500/40 text-amber-200"
+              >
+                {activatingAll ? "Đang mở chiếu…" : "Mở chiếu tất cả sắp chiếu"}
+              </Button>
+            </div>
           </div>
           {imdbHits.length ? (
             <div className="divide-y divide-white/5 rounded-xl border border-white/10">
@@ -376,6 +465,17 @@ export function AdminMoviesPage() {
                   >
                     Sửa
                   </Button>
+                  {!movie.nowShowing ? (
+                    <Button
+                      size="sm"
+                      variant="outline"
+                      disabled={activatingId === movie.id}
+                      className="rounded-lg border-emerald-500/30 text-emerald-300 hover:bg-emerald-500/10"
+                      onClick={() => void activateMovie(movie)}
+                    >
+                      {activatingId === movie.id ? "…" : "Mở chiếu + suất"}
+                    </Button>
+                  ) : null}
                   <Button
                     size="sm"
                     variant="outline"

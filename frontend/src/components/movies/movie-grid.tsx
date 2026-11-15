@@ -30,7 +30,7 @@ export function MovieGrid({
   }
 
   if (list.length === 0) {
-    return <EmptyState title="Chưa có phim phù hợp" description="Thử đổi bộ lọc độ tuổi hoặc xem lại sau." />;
+    return <EmptyState title="Chưa có phim phù hợp" description="Thử đổi bộ lọc độ tuổi, thể loại hoặc xem lại sau." />;
   }
 
   return (

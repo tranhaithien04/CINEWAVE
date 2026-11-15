@@ -179,30 +179,71 @@ function vietnamIso(offsetDays: number, hhmm: string) {
 }
 
 const UPCOMING_MIN_MS = 15 * 60 * 1000;
+const SHOWTIME_HORIZON_DAYS = 14;
+/** Mỗi phim mỗi ngày chỉ 3–5 suất (hợp lý cho rạp demo). */
+const MIN_SLOTS_PER_DAY = 3;
+const MAX_SLOTS_PER_DAY = 5;
 
-const weeklySlotTemplates = [
-  { time: "18:30", priceBase: 120000, room: "IMAX 1" },
-  { time: "21:00", priceBase: 140000, room: "IMAX 1" },
-];
+const cinemaRooms = [
+  { cinema: "CINEWAVE Landmark 81", room: "IMAX 1", priceBase: 140000 },
+  { cinema: "CINEWAVE Landmark 81", room: "Hall 5", priceBase: 110000 },
+  { cinema: "CINEWAVE Vincom", room: "Hall 2", priceBase: 105000 },
+  { cinema: "CINEWAVE Vincom", room: "Hall 3", priceBase: 95000 },
+] as const;
 
-function buildUpcomingShowtimeDocs(movieSlug: string, existingStarts: Set<string>) {
+const daypartSlots = [
+  { time: "10:30", priceDelta: -15000 },
+  { time: "13:45", priceDelta: -10000 },
+  { time: "16:15", priceDelta: 0 },
+  { time: "18:30", priceDelta: 10000 },
+  { time: "21:00", priceDelta: 20000 },
+] as const;
+
+function hashSlug(value: string) {
+  let hash = 0;
+  for (let i = 0; i < value.length; i += 1) hash = (hash * 31 + value.charCodeAt(i)) >>> 0;
+  return hash;
+}
+
+function slotsPerDayFor(movieSlug: string, day: number) {
+  const seed = hashSlug(movieSlug);
+  return MIN_SLOTS_PER_DAY + ((seed + day) % (MAX_SLOTS_PER_DAY - MIN_SLOTS_PER_DAY + 1));
+}
+
+function buildUpcomingShowtimeDocs(movieSlug: string, existingTimeKeys: Set<string>) {
   const docs: ShowtimeRecord[] = [];
-  for (let day = 0; day < 7; day += 1) {
-    for (const template of weeklySlotTemplates) {
-      const startsAt = vietnamIso(day, template.time);
+  const seed = hashSlug(movieSlug);
+
+  for (let day = 0; day < SHOWTIME_HORIZON_DAYS; day += 1) {
+    const target = slotsPerDayFor(movieSlug, day);
+    const usedTimes = new Set<string>();
+    const roomOffset = (seed + day) % cinemaRooms.length;
+    // Duyệt vòng khung giờ để bỏ qua slot đã qua / trùng, vẫn đủ 3–5 suất/ngày
+    const order = daypartSlots.map((_, idx) => daypartSlots[(seed + day + idx) % daypartSlots.length]!);
+
+    let added = 0;
+    for (let i = 0; i < order.length && added < target; i += 1) {
+      const slot = order[i]!;
+      if (usedTimes.has(slot.time)) continue;
+      const startsAt = vietnamIso(day, slot.time);
       if (new Date(startsAt).getTime() <= Date.now() + UPCOMING_MIN_MS) continue;
-      if (existingStarts.has(startsAt)) continue;
-      existingStarts.add(startsAt);
+      const timeKey = `${movieSlug}|${startsAt}`;
+      if (existingTimeKeys.has(timeKey)) continue;
+
+      usedTimes.add(slot.time);
+      existingTimeKeys.add(timeKey);
+      const venue = cinemaRooms[(roomOffset + added) % cinemaRooms.length]!;
       docs.push({
         id: `st-${randomUUID().slice(0, 8)}`,
         movieSlug,
-        cinema: "CINEWAVE Landmark 81",
-        room: template.room,
+        cinema: venue.cinema,
+        room: venue.room,
         startsAt,
-        priceBase: template.priceBase,
+        priceBase: Math.max(85000, venue.priceBase + slot.priceDelta),
         closed: false,
         blockedSeats: [],
       });
+      added += 1;
     }
   }
   return docs;
@@ -210,15 +251,30 @@ function buildUpcomingShowtimeDocs(movieSlug: string, existingStarts: Set<string
 
 export async function ensureShowtimesForNextWeek(movieSlug: string) {
   const existing = await listShowtimesByMovieSlug(movieSlug);
-  const existingStarts = new Set(existing.map((item) => item.startsAt));
-  const docs = buildUpcomingShowtimeDocs(movieSlug, existingStarts);
-  if (docs.length) await ShowtimeModel.insertMany(docs);
-  return docs;
+  // Đếm suất tương lai theo ngày — đã đủ 3–5 thì không bù thêm (tránh nhân đôi)
+  const future = existing.filter((item) => new Date(item.startsAt).getTime() > Date.now() + UPCOMING_MIN_MS);
+  const byDay = new Map<string, number>();
+  for (const item of future) {
+    const key = item.startsAt.slice(0, 10);
+    byDay.set(key, (byDay.get(key) ?? 0) + 1);
+  }
+  const daysCovered = [...byDay.entries()].filter(([, count]) => count >= MIN_SLOTS_PER_DAY).length;
+  if (daysCovered >= SHOWTIME_HORIZON_DAYS - 1) {
+    return [];
+  }
+
+  const existingTimeKeys = new Set(existing.map((item) => `${movieSlug}|${item.startsAt}`));
+  const docs = buildUpcomingShowtimeDocs(movieSlug, existingTimeKeys);
+  // Chỉ giữ suất cho những ngày còn thiếu
+  const filtered = docs.filter((doc) => (byDay.get(doc.startsAt.slice(0, 10)) ?? 0) < MAX_SLOTS_PER_DAY);
+  if (filtered.length) await ShowtimeModel.insertMany(filtered);
+  return filtered;
 }
 
 export async function ensureSampleShowtimes(movieSlug: string) {
   const existing = await listShowtimesByMovieSlug(movieSlug);
-  if (existing.length) return existing;
+  const future = existing.filter((item) => new Date(item.startsAt).getTime() > Date.now() + UPCOMING_MIN_MS);
+  if (future.length >= MIN_SLOTS_PER_DAY) return future;
   return ensureShowtimesForNextWeek(movieSlug);
 }
 
@@ -230,15 +286,77 @@ export async function ensureSampleShowtimesForNowShowing() {
     if (!movie.nowShowing) continue;
     try {
       const before = await listShowtimesByMovieSlug(movie.slug);
-      if (before.length) continue;
-      const created = await ensureSampleShowtimes(movie.slug);
-      moviesFilled += 1;
-      showtimesCreated += created.length;
+      const beforeFuture = before.filter((item) => new Date(item.startsAt).getTime() > Date.now()).length;
+      const created = await ensureShowtimesForNextWeek(movie.slug);
+      if (created.length) {
+        moviesFilled += 1;
+        showtimesCreated += created.length;
+      } else if (beforeFuture === 0) {
+        // no-op
+      }
     } catch (error) {
       console.warn(`Không tạo suất mẫu cho ${movie.slug}:`, error instanceof Error ? error.message : error);
     }
   }
   return { moviesFilled, showtimesCreated };
+}
+
+/** Xóa suất tương lai của phim đang chiếu rồi tạo lại lịch sạch 3–5 suất/ngày × 14 ngày. */
+export async function rebuildShowtimesForNowShowing() {
+  const movies = (await listMovies()).filter((movie) => movie.nowShowing);
+  const all = await listShowtimes();
+  const futureIds = all
+    .filter(
+      (show) =>
+        movies.some((movie) => movie.slug === show.movieSlug) &&
+        new Date(show.startsAt).getTime() > Date.now() - 60_000,
+    )
+    .map((show) => show.id);
+
+  let bookingsRemoved = 0;
+  if (futureIds.length) {
+    const { deleteBookingsByShowtimeIds } = await import("./booking-store.js");
+    bookingsRemoved = await deleteBookingsByShowtimeIds(futureIds);
+    await removeShowtimesByIds(futureIds);
+  }
+
+  let showtimesCreated = 0;
+  for (const movie of movies) {
+    const docs = buildUpcomingShowtimeDocs(movie.slug, new Set());
+    if (docs.length) {
+      await ShowtimeModel.insertMany(docs);
+      showtimesCreated += docs.length;
+    }
+  }
+
+  return {
+    movies: movies.length,
+    showtimesRemoved: futureIds.length,
+    bookingsRemoved,
+    showtimesCreated,
+  };
+}
+
+/** Bật đang chiếu + tạo suất mẫu cho phim chưa có suất (phục vụ demo đồ án). */
+export async function activateMoviesForScreening(slugs?: string[]) {
+  const movies = await listMovies();
+  const targets = slugs?.length
+    ? movies.filter((movie) => slugs.includes(movie.slug))
+    : movies.filter((movie) => !movie.nowShowing);
+  let activated = 0;
+  let showtimesFilled = 0;
+  for (const movie of targets) {
+    if (!movie.nowShowing) {
+      await saveMovie({ ...movie, nowShowing: true });
+      activated += 1;
+    }
+    const before = await listShowtimesByMovieSlug(movie.slug);
+    if (!before.length) {
+      await ensureSampleShowtimes(movie.slug);
+      showtimesFilled += 1;
+    }
+  }
+  return { activated, showtimesFilled, total: targets.length };
 }
 
 export async function removeShowtime(id: string) {

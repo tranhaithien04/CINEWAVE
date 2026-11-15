@@ -15,6 +15,8 @@ export const envKeys = [
   "GOOGLE_CLIENT_ID",
   "GOOGLE_CLIENT_SECRET",
   "GOOGLE_CALLBACK_URL",
+  "GEMINI_API_KEY",
+  "GEMINI_MODEL",
 ] as const;
 
 export type EnvKey = (typeof envKeys)[number];

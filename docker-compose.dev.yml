@@ -1,0 +1,22 @@
+# MongoDB local cho CineWave (dev)
+#   docker compose -f docker-compose.dev.yml up -d
+#   MONGODB_URI=mongodb://127.0.0.1:27017/cinewave
+
+services:
+  mongo:
+    image: mongo:7
+    container_name: cinewave-mongo
+    restart: unless-stopped
+    ports:
+      - "27017:27017"
+    volumes:
+      - cinewave_mongo_data:/data/db
+    healthcheck:
+      test: ["CMD", "mongosh", "--quiet", "--eval", "db.adminCommand('ping').ok"]
+      interval: 10s
+      timeout: 5s
+      retries: 10
+      start_period: 20s
+
+volumes:
+  cinewave_mongo_data:

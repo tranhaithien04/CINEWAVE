@@ -102,23 +102,16 @@ export async function fetchTmdbSimilar(tmdbId: number): Promise<TmdbSimilarItem[
   }));
 }
 
-export async function fetchTmdbNowPlaying(region = "VN"): Promise<TmdbMovieRef[]> {
-  const data = await tmdbGet<{
-    results?: Array<{
-      id: number;
-      title?: string;
-      name?: string;
-      poster_path: string | null;
-      backdrop_path: string | null;
-      release_date?: string;
-    }>;
-  }>("/movie/now_playing", { region, language: "en-US" });
+type TmdbListMovie = {
+  id: number;
+  title?: string;
+  name?: string;
+  poster_path: string | null;
+  backdrop_path: string | null;
+  release_date?: string;
+};
 
-  let results = data.results ?? [];
-  if (!results.length && region !== "US") {
-    return fetchTmdbNowPlaying("US");
-  }
-
+function mapTmdbList(results: TmdbListMovie[]): TmdbMovieRef[] {
   return results.map((movie) => ({
     id: movie.id,
     title: movie.title || movie.name || "",
@@ -126,6 +119,42 @@ export async function fetchTmdbNowPlaying(region = "VN"): Promise<TmdbMovieRef[]
     backdropPath: movie.backdrop_path,
     releaseDate: movie.release_date ?? null,
   }));
+}
+
+async function fetchTmdbMovieList(
+  path: "/movie/now_playing" | "/movie/upcoming" | "/movie/popular" | "/movie/top_rated",
+  region = "VN",
+  page = 1,
+): Promise<TmdbMovieRef[]> {
+  const data = await tmdbGet<{ results?: TmdbListMovie[] }>(path, {
+    region,
+    language: "en-US",
+    page: String(page),
+  });
+  let results = data.results ?? [];
+  if (!results.length && region !== "US" && (path === "/movie/now_playing" || path === "/movie/upcoming")) {
+    return fetchTmdbMovieList(path, "US", page);
+  }
+  return mapTmdbList(results);
+}
+
+export async function fetchTmdbNowPlaying(region = "VN", page = 1) {
+  return fetchTmdbMovieList("/movie/now_playing", region, page);
+}
+
+/** Phim sắp ra mắt theo lịch TMDB */
+export async function fetchTmdbUpcoming(region = "VN", page = 1) {
+  return fetchTmdbMovieList("/movie/upcoming", region, page);
+}
+
+/** Phim phổ biến (mix đang chiếu + đã chiếu) */
+export async function fetchTmdbPopular(region = "VN", page = 1) {
+  return fetchTmdbMovieList("/movie/popular", region, page);
+}
+
+/** Phim đánh giá cao / kinh điển đã chiếu */
+export async function fetchTmdbTopRated(region = "VN", page = 1) {
+  return fetchTmdbMovieList("/movie/top_rated", region, page);
 }
 
 export async function fetchTmdbImdbId(tmdbId: number): Promise<string | null> {

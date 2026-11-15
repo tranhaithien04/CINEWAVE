@@ -1,5 +1,6 @@
 import type { ReactNode } from "react";
 
+import { ChatbotWidget } from "@/components/layout/chatbot-widget";
 import { CommandPalette } from "@/components/layout/command-palette";
 import { SiteFooter } from "@/components/layout/site-footer";
 import { SiteHeader } from "@/components/layout/site-header";
@@ -15,6 +16,7 @@ export function SiteLayout({ children }: { children: ReactNode }) {
       <div className="relative flex-1">{children}</div>
       <SiteFooter />
       <CommandPalette />
+      <ChatbotWidget />
     </div>
   );
 }

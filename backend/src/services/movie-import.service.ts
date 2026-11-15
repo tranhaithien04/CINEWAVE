@@ -1,6 +1,7 @@
 import { randomUUID } from "node:crypto";
 
 import {
+  activateMoviesForScreening,
   ensureSampleShowtimes,
   ensureSampleShowtimesForNowShowing,
   getMovieById,
@@ -17,11 +18,18 @@ import {
   fetchTmdbImdbId,
   fetchTmdbMovieDetails,
   fetchTmdbNowPlaying,
+  fetchTmdbPopular,
   fetchTmdbSimilar,
+  fetchTmdbTopRated,
+  fetchTmdbUpcoming,
   fetchYoutubeTrailer,
   findTmdbByImdbId,
   tmdbImage,
+  type TmdbMovieRef,
 } from "./tmdb.service.js";
+
+export const SYNC_SOURCES = ["now_playing", "upcoming", "popular", "top_rated", "diverse"] as const;
+export type SyncSource = (typeof SYNC_SOURCES)[number];
 
 const FALLBACK_POSTER =
   "https://images.unsplash.com/photo-1536440136628-849c177e76a1?auto=format&fit=crop&w=600&h=900";
@@ -194,50 +202,85 @@ export async function importFromImdb(body: unknown) {
   return withSampleShowtimes(await persistImportedMovie(meta, rating, nowShowing, imdbId));
 }
 
-export async function syncNowPlaying(body: unknown) {
-  const input = body && typeof body === "object" ? (body as Record<string, unknown>) : {};
-  const rating = input.rating ? parseAgeRating(input.rating) : ("T13" as AgeRating);
-  const limitRaw = typeof input.limit === "number" ? input.limit : Number(input.limit ?? 12);
-  const limit = Number.isFinite(limitRaw) ? Math.min(20, Math.max(1, Math.round(limitRaw))) : 12;
-  const region = typeof input.region === "string" && input.region.trim() ? input.region.trim().toUpperCase() : "VN";
+function parseSyncSource(value: unknown): SyncSource {
+  const source = String(value ?? "now_playing");
+  if ((SYNC_SOURCES as readonly string[]).includes(source)) return source as SyncSource;
+  throw new DomainError(
+    "VALIDATION_ERROR",
+    "Nguồn đồng bộ không hợp lệ. Dùng: now_playing | upcoming | popular | top_rated | diverse",
+  );
+}
 
-  let playing: Awaited<ReturnType<typeof fetchTmdbNowPlaying>> = [];
-  try {
-    playing = (await fetchTmdbNowPlaying(region)).slice(0, limit);
-  } catch {
-    return syncPopularImdbTitles(rating, limit, region);
+async function fetchCatalogBySource(source: Exclude<SyncSource, "diverse">, region: string, page: number) {
+  switch (source) {
+    case "upcoming":
+      return fetchTmdbUpcoming(region, page);
+    case "popular":
+      return fetchTmdbPopular(region, page);
+    case "top_rated":
+      return fetchTmdbTopRated(region, page);
+    case "now_playing":
+    default:
+      return fetchTmdbNowPlaying(region, page);
   }
-  if (!playing.length) {
-    return syncPopularImdbTitles(rating, limit, region);
-  }
+}
+
+function defaultNowShowingForSource(source: Exclude<SyncSource, "diverse">) {
+  // upcoming = sắp chiếu; còn lại đưa vào đang chiếu để có suất demo
+  return source !== "upcoming";
+}
+
+async function importTmdbBatch(options: {
+  items: TmdbMovieRef[];
+  rating: AgeRating;
+  nowShowing: boolean;
+  ensureShowtimes: boolean;
+}) {
   const imported: MovieRecord[] = [];
   const skipped: string[] = [];
   const failed: Array<{ title: string; reason: string }> = [];
 
-  for (const item of playing) {
+  for (const item of options.items) {
     try {
       const localTmdb = await getMovieByTmdbId(item.id);
       if (localTmdb) {
         skipped.push(item.title);
-        await ensureSampleShowtimes(localTmdb.slug);
+        if (options.ensureShowtimes && options.nowShowing) {
+          await ensureSampleShowtimes(localTmdb.slug);
+        }
+        // Cập nhật trạng thái nếu admin muốn mở chiếu phim đã có
+        if (options.nowShowing && !localTmdb.nowShowing) {
+          await saveMovie({ ...localTmdb, nowShowing: true });
+          if (options.ensureShowtimes) await ensureSampleShowtimes(localTmdb.slug);
+        }
         continue;
       }
 
       const imdbId = (await fetchTmdbImdbId(item.id)) ?? (await fetchTmdbMovieDetails(item.id)).imdbId;
+      let movie: MovieRecord;
       if (imdbId) {
         const localImdb = await getMovieByImdbId(imdbId);
         if (localImdb) {
           skipped.push(item.title);
-          await ensureSampleShowtimes(localImdb.slug);
+          if (options.nowShowing && !localImdb.nowShowing) {
+            await saveMovie({ ...localImdb, nowShowing: true });
+          }
+          if (options.ensureShowtimes && (options.nowShowing || localImdb.nowShowing)) {
+            await ensureSampleShowtimes(localImdb.slug);
+          }
           continue;
         }
         const meta = await buildFromImdb(imdbId);
-        imported.push(await withSampleShowtimes(await persistImportedMovie(meta, rating, true, imdbId)));
+        movie = await persistImportedMovie(meta, options.rating, options.nowShowing, imdbId);
       } else {
         const meta = await buildFromTmdbId(item.id);
-        imported.push(await withSampleShowtimes(await persistImportedMovie(meta, rating, true, `tmdb${item.id}`)));
+        movie = await persistImportedMovie(meta, options.rating, options.nowShowing, `tmdb${item.id}`);
       }
-      await wait(250);
+      if (options.ensureShowtimes && options.nowShowing) {
+        await ensureSampleShowtimes(movie.slug);
+      }
+      imported.push(movie);
+      await wait(220);
     } catch (error) {
       failed.push({
         title: item.title,
@@ -246,20 +289,139 @@ export async function syncNowPlaying(body: unknown) {
     }
   }
 
-  if (!imported.length && failed.length === playing.length) {
+  return { imported, skipped, failed };
+}
+
+export async function syncNowPlaying(body: unknown) {
+  return syncCatalog(body && typeof body === "object" ? { ...(body as object), source: "now_playing" } : { source: "now_playing" });
+}
+
+export async function syncCatalog(body: unknown) {
+  const input = body && typeof body === "object" ? (body as Record<string, unknown>) : {};
+  const source = parseSyncSource(input.source);
+  const rating = input.rating ? parseAgeRating(input.rating) : ("T13" as AgeRating);
+  const limitRaw = typeof input.limit === "number" ? input.limit : Number(input.limit ?? 12);
+  const limit = Number.isFinite(limitRaw) ? Math.min(24, Math.max(1, Math.round(limitRaw))) : 12;
+  const region = typeof input.region === "string" && input.region.trim() ? input.region.trim().toUpperCase() : "VN";
+  const pageRaw = typeof input.page === "number" ? input.page : Number(input.page ?? 1);
+  const page = Number.isFinite(pageRaw) ? Math.min(5, Math.max(1, Math.round(pageRaw))) : 1;
+  const ensureShowtimes = typeof input.ensureShowtimes === "boolean" ? input.ensureShowtimes : true;
+
+  if (source === "diverse") {
+    // Kéo đủ 3 nhóm để catalog đồ án đa dạng
+    const perSource = Math.max(4, Math.ceil(limit / 3));
+    const parts: Array<{ source: Exclude<SyncSource, "diverse">; nowShowing: boolean }> = [
+      { source: "now_playing", nowShowing: true },
+      { source: "upcoming", nowShowing: false },
+      { source: "popular", nowShowing: true },
+      { source: "top_rated", nowShowing: true },
+    ];
+    const imported: MovieRecord[] = [];
+    const skippedTitles: string[] = [];
+    const failed: Array<{ title: string; reason: string }> = [];
+    let scanned = 0;
+    const seen = new Set<number>();
+
+    for (const part of parts) {
+      let items: TmdbMovieRef[] = [];
+      try {
+        items = (await fetchCatalogBySource(part.source, region, page)).filter((item) => {
+          if (seen.has(item.id)) return false;
+          seen.add(item.id);
+          return true;
+        }).slice(0, perSource);
+      } catch {
+        continue;
+      }
+      scanned += items.length;
+      const batch = await importTmdbBatch({
+        items,
+        rating,
+        nowShowing: typeof input.nowShowing === "boolean" ? input.nowShowing : part.nowShowing,
+        ensureShowtimes,
+      });
+      imported.push(...batch.imported);
+      skippedTitles.push(...batch.skipped);
+      failed.push(...batch.failed);
+    }
+
+    if (!imported.length && !skippedTitles.length) {
+      return syncPopularImdbTitles(rating, limit, `${region}+diverse`);
+    }
+
+    const sample = ensureShowtimes ? await ensureSampleShowtimesForNowShowing() : { moviesFilled: 0 };
+    return {
+      source,
+      region,
+      scanned,
+      imported,
+      skipped: skippedTitles.length,
+      skippedTitles,
+      failed,
+      showtimesFilled: sample.moviesFilled,
+    };
+  }
+
+  const nowShowing =
+    typeof input.nowShowing === "boolean" ? input.nowShowing : defaultNowShowingForSource(source);
+
+  let list: TmdbMovieRef[] = [];
+  try {
+    list = (await fetchCatalogBySource(source, region, page)).slice(0, limit);
+  } catch {
+    if (source === "now_playing" || source === "popular") {
+      return syncPopularImdbTitles(rating, limit, region);
+    }
+    throw new DomainError("VALIDATION_ERROR", "Không kết nối được TMDB để đồng bộ catalog", 502);
+  }
+  if (!list.length) {
+    if (source === "now_playing" || source === "popular") {
+      return syncPopularImdbTitles(rating, limit, region);
+    }
+    return {
+      source,
+      region,
+      scanned: 0,
+      imported: [],
+      skipped: 0,
+      skippedTitles: [],
+      failed: [],
+      showtimesFilled: 0,
+    };
+  }
+
+  const batch = await importTmdbBatch({ items: list, rating, nowShowing, ensureShowtimes });
+  if (!batch.imported.length && batch.failed.length === list.length && (source === "now_playing" || source === "popular")) {
     return syncPopularImdbTitles(rating, limit, region);
   }
 
-  const sample = await ensureSampleShowtimesForNowShowing();
+  const sample = ensureShowtimes && nowShowing ? await ensureSampleShowtimesForNowShowing() : { moviesFilled: 0 };
   return {
+    source,
     region,
-    scanned: playing.length,
-    imported,
-    skipped: skipped.length,
-    skippedTitles: skipped,
-    failed,
+    scanned: list.length,
+    imported: batch.imported,
+    skipped: batch.skipped.length,
+    skippedTitles: batch.skipped,
+    failed: batch.failed,
     showtimesFilled: sample.moviesFilled,
   };
+}
+
+export async function activateScreening(body: unknown) {
+  const input = body && typeof body === "object" ? (body as Record<string, unknown>) : {};
+  const slugs = Array.isArray(input.slugs)
+    ? input.slugs.filter((item): item is string => typeof item === "string").slice(0, 50)
+    : undefined;
+  const movieId = typeof input.movieId === "string" ? input.movieId : undefined;
+  if (movieId) {
+    const movie = await getMovieById(movieId);
+    if (!movie) throw new DomainError("NOT_FOUND", "Không tìm thấy phim", 404);
+    const result = await activateMoviesForScreening([movie.slug]);
+    const updated = await getMovieById(movieId);
+    return { ...result, movie: updated };
+  }
+  return activateMoviesForScreening(slugs);
 }
 
 const POPULAR_IMDB_IDS = [
@@ -312,6 +474,7 @@ async function syncPopularImdbTitles(rating: AgeRating, limit: number, region: s
 
   const sample = await ensureSampleShowtimesForNowShowing();
   return {
+    source: "popular" as SyncSource,
     region: `${region}+imdb`,
     scanned: ids.length,
     imported,

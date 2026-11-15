@@ -46,6 +46,14 @@ export async function syncNowPlaying(req: Request, res: Response) {
   res.json(await movieImportService.syncNowPlaying(req.body));
 }
 
+export async function syncCatalog(req: Request, res: Response) {
+  res.json(await movieImportService.syncCatalog(req.body));
+}
+
+export async function activateScreening(req: Request, res: Response) {
+  res.json(await movieImportService.activateScreening(req.body));
+}
+
 export async function listShowtimes(_req: Request, res: Response) {
   res.json({ showtimes: await adminService.listShowtimes() });
 }
