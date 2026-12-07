@@ -361,10 +361,10 @@ export function CheckoutPage({ bookingId }: { bookingId: string }) {
         </Button>
       ) : null}
 
-      <div className="flex items-center justify-between gap-2 rounded-2xl border border-white/5 bg-white/[0.02] p-4 text-xs backdrop-blur-xl">
+      <div className="grid grid-cols-4 gap-1 rounded-2xl border border-white/5 bg-white/[0.02] p-2 text-xs backdrop-blur-xl sm:flex sm:items-center sm:justify-between sm:gap-2 sm:p-4">
         <button
           type="button"
-          className="flex items-center gap-2 font-medium text-cyan-400 disabled:cursor-default"
+          className="flex flex-col items-center justify-center gap-1 py-1 font-medium text-cyan-400 disabled:cursor-default sm:flex-row sm:gap-2"
           disabled={!canGoBack}
           onClick={() => router.push(seatsPath)}
         >
@@ -374,10 +374,10 @@ export function CheckoutPage({ bookingId }: { bookingId: string }) {
           <span className="hidden sm:inline">1. Chọn ghế</span>
           <span className="sm:hidden">Ghế</span>
         </button>
-        <span className="h-px flex-1 bg-cyan-500/30" />
+        <span className="hidden h-px flex-1 bg-cyan-500/30 sm:block" />
         <button
           type="button"
-          className={`flex items-center gap-2 font-medium ${verified ? "text-cyan-400" : "text-amber-400"} disabled:cursor-default`}
+          className={`flex flex-col items-center justify-center gap-1 py-1 font-medium disabled:cursor-default sm:flex-row sm:gap-2 ${verified ? "text-cyan-400" : "text-amber-400"}`}
           disabled={!canGoBack || pay === "idle"}
           onClick={() => {
             if (pay === "qr") setPay("idle");
@@ -389,16 +389,16 @@ export function CheckoutPage({ bookingId }: { bookingId: string }) {
           <span className="hidden sm:inline">2. Xác thực CCCD</span>
           <span className="sm:hidden">CCCD</span>
         </button>
-        <span className="h-px flex-1 bg-white/10" />
-        <div className={`flex items-center gap-2 font-medium ${pay !== "idle" ? "text-cyan-400" : "text-gray-400"}`}>
+        <span className="hidden h-px flex-1 bg-white/10 sm:block" />
+        <div className={`flex flex-col items-center justify-center gap-1 py-1 font-medium sm:flex-row sm:gap-2 ${pay !== "idle" ? "text-cyan-400" : "text-gray-400"}`}>
           <span className="flex h-5 w-5 items-center justify-center rounded-full bg-white/10 text-[11px] font-bold">
             3
           </span>
           <span className="hidden sm:inline">3. VietQR SePay</span>
           <span className="sm:hidden">QR</span>
         </div>
-        <span className="h-px flex-1 bg-white/10" />
-        <div className={`flex items-center gap-2 font-medium ${pay === "paid" ? "text-emerald-400" : "text-gray-500"}`}>
+        <span className="hidden h-px flex-1 bg-white/10 sm:block" />
+        <div className={`flex flex-col items-center justify-center gap-1 py-1 font-medium sm:flex-row sm:gap-2 ${pay === "paid" ? "text-emerald-400" : "text-gray-500"}`}>
           <span className="flex h-5 w-5 items-center justify-center rounded-full bg-white/10 text-[11px] font-bold">
             4
           </span>

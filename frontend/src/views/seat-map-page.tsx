@@ -31,7 +31,7 @@ const SeatMap3D = dynamic(
   {
     ssr: false,
     loading: () => (
-      <div className="h-[420px] animate-pulse rounded-2xl border border-white/10 bg-[#06070d] md:h-[560px] lg:h-[620px]" />
+      <div className="h-[clamp(16rem,52dvh,26.25rem)] animate-pulse rounded-2xl border border-white/10 bg-[#06070d] md:h-[560px] lg:h-[620px]" />
     ),
   },
 );
@@ -175,7 +175,7 @@ export function SeatMapPage({ showtimeId, changeTicket }: { showtimeId: string; 
   const backHref = changing && changeTicket ? paths.changeShowtime(changeTicket) : paths.movie(movie.slug);
 
   return (
-    <main className="mx-auto flex max-w-6xl flex-col gap-6 px-4 py-8 pb-32 md:pb-12">
+    <main className="mx-auto flex max-w-6xl flex-col gap-6 px-4 py-8 pb-[calc(8rem+env(safe-area-inset-bottom))] md:pb-12">
       <div className="flex flex-col gap-4 md:flex-row md:items-end md:justify-between">
         <div className="space-y-2">
           <Button asChild variant="ghost" size="sm" className="-ml-2 w-fit px-2 text-gray-400 hover:text-white">

@@ -1,6 +1,7 @@
 import React, { useState, useEffect, useRef } from 'react';
 import {
   Modal,
+  ScrollView,
   View,
   Text,
   StyleSheet,
@@ -10,6 +11,7 @@ import {
   ActivityIndicator,
   Alert,
 } from 'react-native';
+import { SafeAreaView } from 'react-native-safe-area-context';
 import * as ImagePicker from 'expo-image-picker';
 import { AgeRating, AgeVerificationResult } from '../types';
 import { colors, radius, spacing } from '../constants/theme';
@@ -50,6 +52,7 @@ export function AgeGateModal({
   const [scanning, setScanning] = useState(false);
   const [result, setResult] = useState<AgeVerificationResult | null>(null);
   const [acceptedPolicy, setAcceptedPolicy] = useState(false);
+  const [policyExpanded, setPolicyExpanded] = useState(false);
 
   // Laser scanning animation
   const scanAnim = useRef(new Animated.Value(0)).current;
@@ -78,6 +81,7 @@ export function AgeGateModal({
   useEffect(() => {
     if (!visible) {
       setAcceptedPolicy(false);
+      setPolicyExpanded(false);
     }
   }, [visible]);
 
@@ -188,9 +192,9 @@ export function AgeGateModal({
   };
 
   return (
-    <Modal visible={visible} transparent animationType="slide">
-      <View style={styles.overlay}>
-        <View style={styles.modalCard}>
+    <Modal visible={visible} transparent animationType="slide" onRequestClose={onClose}>
+      <SafeAreaView style={styles.overlay}>
+        <ScrollView style={styles.modalCard} contentContainerStyle={styles.modalContent} bounces={false}>
           {/* Header */}
           <View style={styles.header}>
             <View style={styles.titleRow}>
@@ -289,6 +293,29 @@ export function AgeGateModal({
           </View>
 
           <TouchableOpacity
+            accessibilityRole="button"
+            accessibilityState={{ expanded: policyExpanded }}
+            onPress={() => setPolicyExpanded((expanded) => !expanded)}
+            style={styles.policyDetailsButton}
+          >
+            <Text style={styles.policyDetailsLabel}>
+              {policyExpanded ? 'Thu gọn điều khoản' : 'Đọc điều khoản xác minh tuổi'}
+            </Text>
+          </TouchableOpacity>
+          {policyExpanded ? (
+            <View style={styles.privacyBox}>
+              <Text style={styles.privacyText}>
+                Ảnh mặt trước CCCD/VNeID được xử lý tạm thời để kiểm tra tuổi cho phim T13, T16 và T18.
+                Giấy tờ phải thuộc về người xem và người xem phải đủ tuổi tại thời điểm suất chiếu.
+                CINEWAVE có thể yêu cầu đối chiếu tại rạp, từ chối phát hành hoặc hủy vé khi phát hiện gian lận.
+                Hệ thống có thể lưu kết quả, tuổi đã tính và mã băm CCCD. Ảnh gốc được xóa sau xử lý.
+              </Text>
+            </View>
+          ) : null}
+
+          <TouchableOpacity
+            accessibilityRole="checkbox"
+            accessibilityState={{ checked: acceptedPolicy }}
             style={styles.policyRow}
             onPress={() => setAcceptedPolicy((prev) => !prev)}
             activeOpacity={0.8}
@@ -360,8 +387,8 @@ export function AgeGateModal({
           <TouchableOpacity onPress={onClose} style={styles.closeButton}>
             <Text style={styles.closeButtonText}>Đóng lại</Text>
           </TouchableOpacity>
-        </View>
-      </View>
+        </ScrollView>
+      </SafeAreaView>
     </Modal>
   );
 }
@@ -376,18 +403,21 @@ const styles = StyleSheet.create({
   },
   modalCard: {
     width: '100%',
-    maxWidth: 400,
+    maxWidth: 440,
+    flexGrow: 0,
     backgroundColor: '#0e1322',
     borderRadius: radius.xl,
     borderColor: 'rgba(6, 182, 212, 0.3)',
     borderWidth: 1.5,
-    padding: spacing.lg,
     shadowColor: colors.primary,
     shadowOffset: { width: 0, height: 6 },
     shadowOpacity: 0.3,
     shadowRadius: 16,
     elevation: 8,
   },
+  modalContent: { padding: spacing.md },
+  policyDetailsButton: { minHeight: 44, justifyContent: 'center' },
+  policyDetailsLabel: { color: colors.primaryLight, fontWeight: '700', textDecorationLine: 'underline' },
   header: {
     marginBottom: spacing.md,
   },
@@ -401,6 +431,7 @@ const styles = StyleSheet.create({
     fontSize: 18,
   },
   title: {
+    flexShrink: 1,
     fontSize: 17,
     fontWeight: '800',
     color: '#ffffff',

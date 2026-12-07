@@ -12,7 +12,7 @@ const navigationRef = createNavigationContainerRef();
 export default function App() {
   return (
     <SafeAreaProvider>
-      <StatusBar style="light" backgroundColor="#06070d" />
+      <StatusBar style="light" />
       <AuthProvider>
         <CatalogProvider>
           <NavigationContainer ref={navigationRef}>

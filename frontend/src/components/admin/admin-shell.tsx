@@ -78,9 +78,9 @@ export function AdminShell({ children }: { children: ReactNode }) {
   }
 
   return (
-    <div className="mx-auto flex w-full max-w-7xl flex-1 flex-col gap-8 px-4 py-8 md:flex-row md:py-10">
-      <aside className="shrink-0 md:w-64">
-        <div className="sticky top-24 space-y-6 rounded-2xl border border-white/10 bg-white/[0.02] p-4 backdrop-blur-xl">
+    <div className="mx-auto flex w-full max-w-7xl flex-1 flex-col gap-4 px-3 py-4 sm:px-4 md:gap-8 md:py-8 lg:flex-row lg:py-10">
+      <aside className="min-w-0 shrink-0 lg:w-64">
+        <div className="space-y-3 lg:sticky lg:top-24 lg:space-y-6 rounded-2xl border border-white/10 bg-white/[0.02] p-4 backdrop-blur-xl">
           <div className="border-b border-white/5 pb-4">
             <div className="flex items-center gap-2">
               <span className="relative flex h-2 w-2">
@@ -94,7 +94,7 @@ export function AdminShell({ children }: { children: ReactNode }) {
             <p className="mt-1 text-xs text-muted-foreground">Trung tâm điều hành CineWave</p>
           </div>
 
-          <nav className="flex gap-1.5 overflow-x-auto pb-1 md:max-h-[70vh] md:flex-col md:overflow-y-auto md:overflow-x-visible md:pb-0">
+          <nav className="flex gap-1.5 overflow-x-auto pb-1 lg:max-h-[70dvh] lg:flex-col lg:overflow-y-auto lg:overflow-x-hidden lg:pb-0">
             {nav.map((item) => {
               const active = isActive(pathname || "", item.href);
               return (
@@ -102,7 +102,7 @@ export function AdminShell({ children }: { children: ReactNode }) {
                   key={item.href}
                   href={item.href}
                   className={cn(
-                    "group relative inline-flex items-center gap-3 rounded-xl px-3.5 py-2.5 text-sm font-medium whitespace-nowrap transition-[background-color,color,transform] duration-200",
+                    "group relative inline-flex shrink-0 items-center gap-3 rounded-xl px-3.5 py-2.5 text-sm font-medium whitespace-nowrap transition-[background-color,color,transform] duration-200",
                     active
                       ? "border border-cyan-500/40 bg-cyan-500/10 text-cyan-300 shadow-lg shadow-cyan-500/10"
                       : "border border-transparent text-gray-400 hover:border-white/10 hover:bg-white/5 hover:text-white",
@@ -124,7 +124,7 @@ export function AdminShell({ children }: { children: ReactNode }) {
             })}
           </nav>
 
-          <div className="hidden border-t border-white/5 pt-4 md:block">
+          <div className="hidden border-t border-white/5 pt-4 lg:block">
             <div className="flex items-center gap-3 rounded-xl bg-white/[0.03] p-2.5">
               <div className="flex h-8 w-8 shrink-0 items-center justify-center rounded-lg bg-gradient-to-br from-cyan-500 to-blue-600 font-display text-xs font-bold text-white shadow-md shadow-cyan-500/20">
                 {user.fullName ? user.fullName[0].toUpperCase() : "A"}

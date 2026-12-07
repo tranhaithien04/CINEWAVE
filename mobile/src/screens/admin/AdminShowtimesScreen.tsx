@@ -8,6 +8,9 @@ import {
   Modal,
   TextInput,
   Alert,
+  KeyboardAvoidingView,
+  Platform,
+  ScrollView,
 } from 'react-native';
 import { SafeAreaView } from 'react-native-safe-area-context';
 import { useNavigation } from '@react-navigation/native';
@@ -17,35 +20,70 @@ import { colors, radius, spacing } from '../../constants/theme';
 import { GlassCard } from '../../components/GlassCard';
 import { NeonButton } from '../../components/NeonButton';
 import { formatVnd } from '../../data/mock-data';
-import { createShowtime, deleteShowtime, closeAdminShowtime } from '../../api/admin';
+import { createShowtime, deleteShowtime, closeAdminShowtime, updateAdminShowtime } from '../../api/admin';
+
+function formatVietnamDateTime(date: Date) {
+  return new Date(date.getTime() + 7 * 60 * 60 * 1000).toISOString().slice(0, 16).replace('T', ' ');
+}
 
 export function AdminShowtimesScreen() {
   const navigation = useNavigation<any>();
   const { showtimes, movies, refresh } = useCatalog();
 
   const [modalOpen, setModalOpen] = useState(false);
+  const [editing, setEditing] = useState<Showtime | null>(null);
   const [movieSlug, setMovieSlug] = useState(movies[0]?.slug || '');
   const [cinema, setCinema] = useState('CineWave Landmark 81');
   const [room, setRoom] = useState('IMAX Laser 01');
   const [price, setPrice] = useState('120000');
+  const [startTime, setStartTime] = useState('');
   const [saving, setSaving] = useState(false);
 
-  const handleCreate = async () => {
+  function openForm(showtime: Showtime | null = null) {
+    setEditing(showtime);
+    setMovieSlug(showtime?.movieSlug ?? movies[0]?.slug ?? '');
+    setCinema(showtime?.cinema ?? 'CineWave Landmark 81');
+    setRoom(showtime?.room ?? 'IMAX Laser 01');
+    setPrice(String(showtime?.priceBase ?? 120000));
+    setStartTime(formatVietnamDateTime(showtime ? new Date(showtime.startsAt) : new Date(Date.now() + 86400000)));
+    setModalOpen(true);
+  }
+
+  const handleSave = async () => {
+    if (saving) return;
+    const enteredTime = startTime.trim();
+    const parsedTime = new Date(enteredTime.replace(' ', 'T') + ':00+07:00');
+    if (!Number.isFinite(parsedTime.getTime()) || formatVietnamDateTime(parsedTime) !== enteredTime) {
+      Alert.alert('Thời gian không hợp lệ', 'Nhập ngày và giờ Việt Nam theo dạng YYYY-MM-DD HH:mm.');
+      return;
+    }
+    const priceBase = Number(price);
+    if (!movieSlug.trim() || !cinema.trim() || !room.trim() || !Number.isInteger(priceBase) || priceBase <= 0) {
+      Alert.alert('Thông tin chưa hợp lệ', 'Nhập phim, rạp, phòng chiếu và giá vé lớn hơn 0.');
+      return;
+    }
     setSaving(true);
     try {
-      await createShowtime({
-        movieSlug: movieSlug || movies[0]?.slug || 'dao-hai-tac',
+      const fields = {
+        movieSlug: movieSlug.trim(),
         cinema: cinema.trim(),
         room: room.trim(),
-        startsAt: new Date(Date.now() + 24 * 3600 * 1000).toISOString(),
-        priceBase: Number(price) || 120000,
-      });
+        startsAt: editing && enteredTime === formatVietnamDateTime(new Date(editing.startsAt))
+          ? editing.startsAt
+          : parsedTime.toISOString(),
+        priceBase,
+      };
+      if (editing) {
+        await updateAdminShowtime(editing.id, fields);
+      } else {
+        await createShowtime(fields);
+      }
 
       await refresh();
       setModalOpen(false);
-      Alert.alert('Thành công', 'Đã thêm suất chiếu mới.');
+      Alert.alert('Thành công', editing ? 'Đã cập nhật suất chiếu.' : 'Đã thêm suất chiếu mới.');
     } catch (err: any) {
-      Alert.alert('Lỗi', err?.message || 'Không thể tạo suất chiếu.');
+      Alert.alert('Lỗi', err?.message || 'Không thể lưu suất chiếu.');
     } finally {
       setSaving(false);
     }
@@ -97,7 +135,7 @@ export function AdminShowtimesScreen() {
           </TouchableOpacity>
           <View style={styles.titleRow}>
             <Text style={styles.title}>Quản Lý Suất Chiếu ({showtimes.length})</Text>
-            <TouchableOpacity onPress={() => setModalOpen(true)} style={styles.addBtn}>
+            <TouchableOpacity onPress={() => openForm()} style={styles.addBtn}>
               <Text style={styles.addBtnText}>+ Thêm suất</Text>
             </TouchableOpacity>
           </View>
@@ -109,10 +147,12 @@ export function AdminShowtimesScreen() {
           contentContainerStyle={styles.list}
           renderItem={({ item }) => {
             const timeStr = new Date(item.startsAt).toLocaleTimeString('vi-VN', {
+              timeZone: 'Asia/Ho_Chi_Minh',
               hour: '2-digit',
               minute: '2-digit',
             });
             const dateStr = new Date(item.startsAt).toLocaleDateString('vi-VN', {
+              timeZone: 'Asia/Ho_Chi_Minh',
               day: '2-digit',
               month: '2-digit',
             });
@@ -133,6 +173,9 @@ export function AdminShowtimesScreen() {
                   </View>
 
                   <View style={{ gap: 8 }}>
+                    <TouchableOpacity onPress={() => openForm(item)} style={styles.addBtn}>
+                      <Text style={styles.addBtnText}>Sửa</Text>
+                    </TouchableOpacity>
                     {!item.closed ? (
                       <TouchableOpacity onPress={() => handleClose(item)} style={styles.deleteBtn}>
                         <Text style={[styles.deleteBtnText, { color: colors.goldLight }]}>Đóng</Text>
@@ -150,11 +193,10 @@ export function AdminShowtimesScreen() {
           }}
         />
 
-        {/* Add Showtime Modal */}
-        <Modal visible={modalOpen} transparent animationType="slide">
-          <View style={styles.modalOverlay}>
-            <View style={styles.modalContent}>
-              <Text style={styles.modalTitle}>Thêm Suất Chiếu Mới</Text>
+        <Modal visible={modalOpen} transparent animationType="slide" onRequestClose={() => !saving && setModalOpen(false)}>
+          <KeyboardAvoidingView style={styles.modalOverlay} behavior={Platform.OS === 'ios' ? 'padding' : undefined}>
+            <ScrollView style={styles.modalContent} contentContainerStyle={styles.modalBody} keyboardShouldPersistTaps="handled">
+              <Text style={styles.modalTitle}>{editing ? 'Sửa suất chiếu' : 'Thêm suất chiếu mới'}</Text>
 
               <Text style={styles.inputLabel}>Chọn phim (Slug)</Text>
               <TextInput
@@ -179,6 +221,16 @@ export function AdminShowtimesScreen() {
                 style={styles.input}
               />
 
+              <Text style={styles.inputLabel}>Ngày và giờ chiếu (giờ Việt Nam)</Text>
+              <TextInput
+                accessibilityLabel="Ngày và giờ chiếu"
+                value={startTime}
+                onChangeText={setStartTime}
+                placeholder="YYYY-MM-DD HH:mm"
+                placeholderTextColor={colors.textMuted}
+                style={styles.input}
+              />
+
               <Text style={styles.inputLabel}>Giá vé cơ bản (VNĐ)</Text>
               <TextInput
                 value={price}
@@ -192,6 +244,7 @@ export function AdminShowtimesScreen() {
                   title="Hủy"
                   variant="secondary"
                   size="sm"
+                  disabled={saving}
                   onPress={() => setModalOpen(false)}
                   style={{ flex: 1, marginRight: spacing.sm }}
                 />
@@ -200,12 +253,12 @@ export function AdminShowtimesScreen() {
                   variant="primary"
                   size="sm"
                   loading={saving}
-                  onPress={() => void handleCreate()}
+                  onPress={() => void handleSave()}
                   style={{ flex: 1 }}
                 />
               </View>
-            </View>
-          </View>
+            </ScrollView>
+          </KeyboardAvoidingView>
         </Modal>
       </View>
     </SafeAreaView>
@@ -237,6 +290,8 @@ const styles = StyleSheet.create({
   },
   titleRow: {
     flexDirection: 'row',
+    flexWrap: 'wrap',
+    gap: spacing.sm,
     alignItems: 'center',
     justifyContent: 'space-between',
   },
@@ -246,6 +301,8 @@ const styles = StyleSheet.create({
     color: '#ffffff',
   },
   addBtn: {
+    minHeight: 42,
+    justifyContent: 'center',
     backgroundColor: 'rgba(6, 182, 212, 0.2)',
     borderColor: colors.borderCyan,
     borderWidth: 1,
@@ -332,12 +389,13 @@ const styles = StyleSheet.create({
   modalContent: {
     width: '100%',
     maxWidth: 400,
+    flexGrow: 0,
     backgroundColor: '#0e1322',
     borderColor: colors.borderCyan,
     borderWidth: 1.5,
     borderRadius: radius.xl,
-    padding: spacing.lg,
   },
+  modalBody: { padding: spacing.md },
   modalTitle: {
     fontSize: 18,
     fontWeight: '900',

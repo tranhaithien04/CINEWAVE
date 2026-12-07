@@ -36,7 +36,7 @@ export function MoviesScreen() {
 
   const horizontalPad = spacing.lg;
   const gap = spacing.md;
-  const columns = width >= 768 ? 3 : 2;
+  const columns = width >= 1024 ? 4 : width >= 650 ? 3 : 2;
   const cardWidth = (width - horizontalPad * 2 - gap * (columns - 1)) / columns;
 
   const genres = useMemo(() => {

@@ -43,7 +43,7 @@ export function MobileNav() {
       </SheetTrigger>
       <SheetContent
         side="left"
-        className="flex w-[min(100vw-2rem,20rem)] flex-col rounded-none pb-[env(safe-area-inset-bottom)]"
+        className="flex w-[min(calc(100vw-2rem),20rem)] flex-col overflow-y-auto overscroll-contain rounded-none pb-[max(1rem,env(safe-area-inset-bottom))]"
       >
         <SheetHeader>
           <SheetTitle className="sr-only">CINEWAVE</SheetTitle>

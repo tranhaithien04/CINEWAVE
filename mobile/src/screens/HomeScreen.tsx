@@ -6,7 +6,6 @@ import {
   ScrollView,
   Image,
   TouchableOpacity,
-  Dimensions,
 } from 'react-native';
 import { SafeAreaView } from 'react-native-safe-area-context';
 import { useNavigation } from '@react-navigation/native';
@@ -17,8 +16,6 @@ import { MovieCard } from '../components/MovieCard';
 import { NeonButton } from '../components/NeonButton';
 import { GlassCard } from '../components/GlassCard';
 import { AgeBadge } from '../components/AgeBadge';
-
-const { width } = Dimensions.get('window');
 
 export function HomeScreen() {
   const navigation = useNavigation<any>();
@@ -285,6 +282,7 @@ const styles = StyleSheet.create({
     lineHeight: 18,
   },
   heroActions: {
+    flexWrap: 'wrap',
     flexDirection: 'row',
     marginTop: spacing.lg,
   },

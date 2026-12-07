@@ -3,10 +3,10 @@ import {
   View,
   Text,
   StyleSheet,
+  useWindowDimensions,
   ScrollView,
   Image,
   TouchableOpacity,
-  Dimensions,
   Modal,
   Alert,
 } from 'react-native';
@@ -21,8 +21,6 @@ import { NeonButton } from '../components/NeonButton';
 import { GlassCard } from '../components/GlassCard';
 import { formatVnd } from '../data/mock-data';
 import { fetchSimilarMovies, SimilarMovie } from '../api/catalog';
-
-const { width } = Dimensions.get('window');
 
 function toEmbedTrailerUrl(url?: string | null): string | null {
   if (!url?.trim()) return null;
@@ -85,6 +83,8 @@ function formatShowTime(iso: string) {
 }
 
 export function MovieDetailScreen() {
+  const { width, fontScale } = useWindowDimensions();
+  const compact = width < 360 || fontScale > 1.25;
   const route = useRoute<any>();
   const navigation = useNavigation<any>();
   const { slug } = route.params;
@@ -172,7 +172,7 @@ export function MovieDetailScreen() {
         {/* Movie Info Header */}
         <View style={styles.infoSection}>
           <View style={styles.posterRow}>
-            <View style={styles.posterCard}>
+            <View style={[styles.posterCard, compact && styles.posterCompact]}>
               <Image source={{ uri: movie.posterUrl }} style={styles.poster} />
               <View style={styles.badgeWrapper}>
                 <AgeBadge rating={movie.rating} size="sm" />
@@ -278,7 +278,7 @@ export function MovieDetailScreen() {
               visibleShowtimes.map((item) => {
                 const timeStr = formatShowTime(item.startsAt);
                 return (
-                  <GlassCard key={item.id} style={styles.showtimeCard} highlight>
+                  <GlassCard key={item.id} style={[styles.showtimeCard, compact && styles.showtimeCompact]} highlight>
                     <View style={styles.showtimeLeft}>
                       <View style={styles.timeRow}>
                         <Text style={styles.showtimeTime}>{timeStr}</Text>
@@ -433,6 +433,7 @@ const styles = StyleSheet.create({
     flexDirection: 'row',
     gap: spacing.md,
   },
+  posterCompact: { width: 88, height: 132 },
   posterCard: {
     width: 120,
     height: 170,
@@ -582,8 +583,10 @@ const styles = StyleSheet.create({
     flexDirection: 'row',
     alignItems: 'center',
     justifyContent: 'space-between',
+    gap: spacing.sm,
     padding: spacing.md,
   },
+  showtimeCompact: { flexDirection: 'column', alignItems: 'stretch' },
   showtimeLeft: {
     flex: 1,
   },

@@ -57,7 +57,7 @@ export function AuthProvider({ children }: { children: React.ReactNode }) {
 
   const register = async (data: { email: string; password: string; fullName: string }) => {
     const result = await registerApi(data);
-    if ('pendingVerification' in result && result.pendingVerification) {
+    if ('pendingVerification' in result) {
       return result;
     }
     setUser(result);

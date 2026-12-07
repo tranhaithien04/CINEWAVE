@@ -314,7 +314,7 @@ export function AdminMoviesPage() {
 
           <div className="rounded-xl border border-cyan-500/20 bg-cyan-500/5 p-3">
             <div className="flex flex-col gap-3 lg:flex-row lg:items-end">
-              <div className="min-w-[14rem] flex-1">
+              <div className="min-w-0 flex-1 sm:min-w-[14rem]">
                 <Label className="text-xs font-semibold uppercase tracking-wider text-muted-foreground">Nguồn đồng bộ TMDB</Label>
                 <select
                   aria-label="Nguồn đồng bộ TMDB"

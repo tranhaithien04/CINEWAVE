@@ -32,7 +32,7 @@ export function SeatMapScreen() {
   const { user } = useAuth();
 
   const catalogShow = getShowtimeById(showtimeId);
-  const [showtime, setShowtime] = useState<Showtime | null>(catalogShow);
+  const [showtime, setShowtime] = useState<Showtime | null>(catalogShow ?? null);
   const movie = showtime ? getMovieBySlug(showtime.movieSlug) : null;
   const changing = Boolean(changeTicket);
 
@@ -193,11 +193,11 @@ export function SeatMapScreen() {
             <TouchableOpacity onPress={() => navigation.goBack()} style={styles.backBtn}>
               <Text style={styles.backBtnText}>‹</Text>
             </TouchableOpacity>
-            <View>
+            <View style={{ flex: 1, minWidth: 0 }}>
               <Text style={styles.movieTitle} numberOfLines={1}>
                 {movie.title}
               </Text>
-              <Text style={styles.cinemaHall}>
+              <Text style={styles.cinemaHall} numberOfLines={2}>
                 {showtime.cinema} · {showtime.room}
               </Text>
             </View>
@@ -233,29 +233,33 @@ export function SeatMapScreen() {
           <ScreenCurve />
 
           {/* Seat Grid with 3D POV Perspective effect if 3d mode */}
-          <View style={[styles.seatGridContainer, viewMode === '3d' && styles.seatGrid3d]}>
-            {Object.keys(rows).map((rowLetter) => (
-              <View key={rowLetter} style={styles.seatRow}>
-                {/* Row Letter on left */}
-                <Text style={styles.rowLabel}>{rowLetter}</Text>
+          <Text style={styles.scrollHint}>Vuốt ngang nếu sơ đồ ghế rộng hơn màn hình.</Text>
+          <ScrollView horizontal style={styles.seatScroll} contentContainerStyle={styles.seatScrollContent}>
+            <View style={[styles.seatGridContainer, viewMode === '3d' && styles.seatGrid3d]}>
+              {Object.keys(rows).map((rowLetter) => (
+                <View key={rowLetter} style={styles.seatRow}>
+                  {/* Row Letter on left */}
+                  <Text style={styles.rowLabel}>{rowLetter}</Text>
 
-                {/* Seats in row */}
-                <View style={styles.seatsInRow}>
-                  {rows[rowLetter].map((seat) => (
-                    <SeatButton
-                      key={seat.id}
-                      seat={seat}
-                      isSelected={selectedIds.includes(seat.id)}
-                      onPress={toggleSeat}
-                    />
-                  ))}
+                  {/* Seats in row */}
+                  <View style={styles.seatsInRow}>
+                    {rows[rowLetter].map((seat) => (
+                      <SeatButton
+                        key={seat.id}
+                        seat={seat}
+                        isSelected={selectedIds.includes(seat.id)}
+                        onPress={toggleSeat}
+                      />
+                    ))}
+                  </View>
+
+                  {/* Row Letter on right */}
+                  <Text style={styles.rowLabel}>{rowLetter}</Text>
                 </View>
+              ))}
+            </View>
 
-                {/* Row Letter on right */}
-                <Text style={styles.rowLabel}>{rowLetter}</Text>
-              </View>
-            ))}
-          </View>
+          </ScrollView>
 
           {/* Legend Badges */}
           <View style={styles.legendContainer}>
@@ -339,6 +343,8 @@ const styles = StyleSheet.create({
     alignItems: 'center',
     gap: spacing.sm,
     flex: 1,
+    minWidth: 0,
+    marginRight: spacing.sm,
   },
   backBtn: {
     width: 32,
@@ -393,11 +399,18 @@ const styles = StyleSheet.create({
     alignItems: 'center',
   },
   scrollContent: {
-    paddingBottom: 100,
+    paddingBottom: spacing.lg,
     alignItems: 'center',
   },
+  scrollHint: {
+    color: colors.textMuted,
+    fontSize: 12,
+    textAlign: 'center',
+    paddingHorizontal: spacing.md,
+  },
+  seatScroll: { alignSelf: 'stretch' },
+  seatScrollContent: { flexGrow: 1, justifyContent: 'center' },
   seatGridContainer: {
-    width: '100%',
     paddingHorizontal: spacing.sm,
     alignItems: 'center',
     marginVertical: spacing.md,

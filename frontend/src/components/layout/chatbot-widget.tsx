@@ -108,11 +108,11 @@ export function ChatbotWidget() {
   }
 
   return (
-    <div className="pointer-events-none fixed bottom-4 right-4 z-[60] flex flex-col items-end gap-3 sm:bottom-6 sm:right-6">
+    <div className={cn("pointer-events-none fixed bottom-[max(0.75rem,env(safe-area-inset-bottom))] right-3 z-40 flex flex-col items-end gap-3 sm:bottom-6 sm:right-6", /^\/showtimes\/[^/]+\/seats\/?$/.test(pathname ?? "") && "max-md:bottom-[calc(7rem+env(safe-area-inset-bottom))]")}>
       {open ? (
         <div
           data-lenis-prevent
-          className="pointer-events-auto flex h-[min(34rem,calc(100vh-6rem))] w-[min(24rem,calc(100vw-1.5rem))] flex-col overflow-hidden rounded-2xl border border-white/10 bg-[#0a0c16]/95 shadow-2xl shadow-cyan-950/40 backdrop-blur-xl"
+          className="pointer-events-auto flex h-[min(34rem,calc(100dvh-6rem))] w-[min(24rem,calc(100vw-1.5rem))] flex-col overflow-hidden rounded-2xl border border-white/10 bg-[#0a0c16]/95 shadow-2xl shadow-cyan-950/40 backdrop-blur-xl"
         >
           <div className="flex items-center justify-between gap-3 border-b border-white/10 bg-gradient-to-r from-cyan-500/15 to-blue-600/10 px-4 py-3">
             <div className="flex min-w-0 items-center gap-2.5">
@@ -257,11 +257,11 @@ export function ChatbotWidget() {
       <Button
         type="button"
         onClick={() => setOpen((value) => !value)}
-        className="pointer-events-auto h-12 gap-2 rounded-full px-4 shadow-lg shadow-cyan-500/30"
+        className="pointer-events-auto h-12 w-12 gap-2 rounded-full px-0 sm:w-auto sm:px-4 shadow-lg shadow-cyan-500/30"
         aria-label={open ? "Đóng trợ lý" : "Mở trợ lý đặt vé"}
       >
         {open ? <X className="h-4 w-4" /> : <MessageCircle className="h-4 w-4" />}
-        <span className="text-sm font-semibold">{open ? "Đóng" : "Hỏi suất chiếu"}</span>
+        <span className="hidden text-sm font-semibold sm:inline">{open ? "Đóng" : "Hỏi suất chiếu"}</span>
       </Button>
     </div>
   );

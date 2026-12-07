@@ -307,7 +307,7 @@ export function StaffScanScreen() {
         {cameraOn ? (
           <View style={styles.cameraBox}>
             <CameraView
-              style={StyleSheet.absoluteFillObject}
+              style={StyleSheet.absoluteFill}
               facing="back"
               enableTorch={torchOn}
               barcodeScannerSettings={{ barcodeTypes: ['qr'] }}

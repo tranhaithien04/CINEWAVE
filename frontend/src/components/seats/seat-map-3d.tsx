@@ -187,7 +187,7 @@ export function SeatMap3D({
     <div className="relative overflow-hidden rounded-2xl border border-white/10 bg-[#06070d] shadow-xl shadow-cyan-500/10">
       <canvas
         ref={canvasRef}
-        className="h-[420px] w-full touch-none md:h-[560px] lg:h-[620px]"
+        className="h-[clamp(16rem,52dvh,26.25rem)] w-full touch-none md:h-[560px] lg:h-[620px]"
         aria-label="Sơ đồ ghế 3D"
         onPointerDown={(event) => {
           if (pickerRef.current?.mode === "seat") return;
@@ -253,7 +253,7 @@ export function SeatMap3D({
         }}
       />
 
-      <div className="absolute left-3 top-3 z-10 flex flex-wrap items-center gap-2">
+      <div className="absolute bottom-3 left-3 right-3 z-10 flex sm:bottom-auto sm:right-auto sm:top-3 flex-wrap items-center gap-2">
         <p className="rounded-full bg-background/75 px-3 py-1 text-[11px] text-muted-foreground backdrop-blur">
           {mode === "seat"
             ? `Đang ngồi ${viewingLabel ?? "ghế"} · nhìn ra màn hình`
@@ -261,7 +261,7 @@ export function SeatMap3D({
         </p>
       </div>
 
-      <div className="absolute right-3 top-3 z-10 flex gap-1 rounded-xl border border-white/10 bg-background/80 p-1 backdrop-blur">
+      <div className="absolute right-2 top-2 z-10 flex flex-wrap justify-end gap-1 sm:right-3 sm:top-3 rounded-xl border border-white/10 bg-background/80 p-1 backdrop-blur">
         <Button type="button" size="sm" variant="ghost" className="h-8 rounded-lg px-2" onClick={goOverview}>
           <RotateCcw className="mr-1 h-3.5 w-3.5" />
           Toàn cảnh

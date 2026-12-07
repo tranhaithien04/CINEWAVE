@@ -276,7 +276,7 @@ const styles = StyleSheet.create({
     backgroundColor: '#ffffff',
   },
   loadingBox: {
-    ...StyleSheet.absoluteFillObject,
+    ...StyleSheet.absoluteFill,
     alignItems: 'center',
     justifyContent: 'center',
     backgroundColor: colors.background,
